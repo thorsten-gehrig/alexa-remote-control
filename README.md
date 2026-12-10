@@ -57,6 +57,30 @@ alexa-remote-control [-d <device>|ALL] -e <pause|play|next|prev|fwd|rwd|shuffle|
    -h : help
 ```
 
+Controlling a TV already linked to Alexa
+----
+
+Use `-a` to find the Echo name. Pass the Echo to `-d` and put the TV
+name shown in the Alexa app in the command text. Both devices should be
+available to the Alexa account used by the script. Use the language you
+normally use with that Echo, without the wake word. For example, in Brazilian
+Portuguese:
+
+```sh
+./alexa_remote_control.sh -d "Echo da Sala" -e 'textcommand:aumente o volume da TV da Sala'
+./alexa_remote_control.sh -d "Echo da Sala" -e 'textcommand:desligue a TV da Sala'
+# Wait one minute to check whether the TV can wake from standby.
+./alexa_remote_control.sh -d "Echo da Sala" -e 'textcommand:ligue a TV da Sala'
+```
+
+Check the result on the TV. If a phrase fails, try it by voice on the same
+Echo first. If you have a working Alexa routine for that action, you can also
+trigger it by its exact name with `-e 'automation:Nome da rotina'`.
+
+TV setup and standby support depend on the model. For Brazilian TCL models
+that need help linking to Alexa, see the community
+[TCL Alexa Bridge setup guide](https://github.com/eventanilha82/tcl-alexa-bridge/blob/main/docs/en/setup.md).
+
 Login via REFRESH_TOKEN
 ----
 The Alexa-App way of logging in is using a REFRESH_TOKEN which allows for obtaining the session cookies. This replaces EMAIL/PASSWORD/MFA so those will not be exposed in any scripts anymore. For convenience I created a binary, ready to run: https://github.com/adn77/alexa-cookie-cli
