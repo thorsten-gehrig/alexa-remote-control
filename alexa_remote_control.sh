@@ -89,6 +89,9 @@
 # 2025-11-07: v0.23 /api/bootstrap is gone, switched to /api/customer-status
 #				(thanks once again to Ingo Fischer)
 # 2026-09-05: v0.24 customer-history-records-v2 (POST) replaced by customer-history-records (GET)
+# 2026-12-26: v0.25 a device name now selects exactly this device ("Kitchen" no longer selects "Kitchen Light")
+#               network errors, HTTP/429 and HTTP/5xx no longer delete the cookie and the device list
+#               a "*" in texts is no longer replaced by file names
 #
 ###
 #
@@ -151,6 +154,9 @@ SET_VOLMAXAGE="1"
 ###########################################
 # nothing to configure below here
 #
+
+# texts and device names may contain * ? [ ], the shell must not replace them by file names
+set -f
 
 # retrieving environment variables if any are set
 REFRESH_TOKEN=${REFRESH_TOKEN:-$SET_REFRESH_TOKEN}
@@ -240,7 +246,7 @@ usage()
 while [ "$#" -gt 0 ] ; do
 	case "$1" in
 		--version)
-			echo "v0.23"
+			echo "v0.25"
 			exit 0
 			;;
 		-d)
@@ -499,7 +505,9 @@ log_in()
 {
 rm -f ${DEVLIST}.json
 rm -f ${COOKIE}
+set +f
 rm -f ${TMP}/.alexa.*.list
+set -f
 
 if [ -z "${REFRESH_TOKEN}" ] ; then
 	echo "Sorry, the very thing this project started with, namely the reverse engineered"
@@ -581,10 +589,27 @@ check_status()
 		401|403)
 			return 0
 			;;
+		000|429|5??)
+			# no connection, rate limit or server error: this says nothing about the login, so keep the cookie
+			echo "ERROR: /api/customer-status is not available (HTTP/${AUTHSTATUS}), please try again later"
+			exit 1
+			;;
 		*)
 			;;
 	esac
 	echo "ERROR: /api/customer-status returned unexpected HTTP/${AUTHSTATUS}"
+}
+
+#
+# print the lines of a device list that belong to a device
+#  ARG1 - device name
+#  ARG2 - file with lines like "name=..."
+#  Only if there is no device with exactly this name, search for the text anywhere in the line. This is needed for
+#  -d "This Device=A2TF17PFR55MTB=ce0123456789abcdef01=VOX"
+#
+find_device()
+{
+	NAME="${1}" awk 'index($0, ENVIRON["NAME"] "=") == 1 { print; found = 1 } END { exit !found }' "${2}" || grep "${1}" "${2}"
 }
 
 #
@@ -601,7 +626,7 @@ set_var()
 		echo ${DEVICE}
 	fi
 
-	DEVICESERIALNUMBER=$(grep -m 1 "${DEVICE}" ${DEVLIST}.txt)
+	DEVICESERIALNUMBER=$(find_device "${DEVICE}" ${DEVLIST}.txt | head -n 1)
 	DEVICESERIALNUMBER=${DEVICESERIALNUMBER#*=}
 
 	DEVICEFAMILY=${DEVICESERIALNUMBER##*=}
@@ -714,7 +739,7 @@ if [ -n "${SEQUENCECMD}" ] ; then
 		# iterate over member devices if target is multiroom
 		# !!! this is no true multi-room - it just tries to play on every member device in parallel !!!
 		if [ "${DEVICEFAMILY}" = "WHA" ] ; then
-			MEMBERDEVICESERIALS=$(grep "${DEVICE}" ${DEVLIST}_wha.txt | cut -d'=' -f 2)
+			MEMBERDEVICESERIALS=$(find_device "${DEVICE}" ${DEVLIST}_wha.txt | cut -d'=' -f 2)
 			for DEVICESERIALNUMBER in $MEMBERDEVICESERIALS ; do
 				DEVICETYPE=$(grep "${DEVICESERIALNUMBER}" ${DEVLIST}.txt | cut -d'=' -f 2)
 				NODESTOEXECUTE=$(add_node "$(node)" "${NODESTOEXECUTE}")
@@ -1188,8 +1213,10 @@ rm -f ${DEVLIST}.json
 rm -f ${DEVLIST}.txt
 rm -f ${DEVLIST}_wha.txt
 rm -f ${COOKIE}
+set +f
 rm -f ${TMP}/.alexa.*.list
 rm -f ${TMP}/.alexa.volume.*
+set -f
 }
 
 if [ -z "$LASTALEXA" -a -z "$LASTCOMMAND" -a -z "$CHANNEL" -a -z "$BLUETOOTH" -a -z "$LEMUR" -a -z "$PLIST" -a -z "$HIST" -a -z "$SEEDID" -a -z "$ASIN" -a -z "$PRIME" -a -z "$TYPE" -a -z "$QUEUE" -a -z "$NOTIFICATIONS" -a -z "$LIST" -a -z "$COMMAND" -a -z "$STATIONID" -a -z "$SONG" -a -z "$GETVOL" -a -n "$LOGOFF" ] ; then
