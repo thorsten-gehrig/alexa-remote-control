@@ -1007,6 +1007,11 @@ get_volumes()
 		fi
 	fi
 
+	# the device is set to $VOL again after speaking, so the cached volume stays valid. Otherwise a further text could
+	# read the speak volume from the API while the device is still speaking, and "restore" that one
+	if [ -f "${TMP}/.alexa.volume.${DEVICESERIALNUMBER}" ] ; then
+		touch "${TMP}/.alexa.volume.${DEVICESERIALNUMBER}"
+	fi
 }
 
 #
